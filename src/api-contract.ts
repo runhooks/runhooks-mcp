@@ -148,12 +148,27 @@ export interface User {
 
 export type AlertChannel = 'email' | 'webhook' | 'slack';
 
+export type WebhookAlertMethod = 'POST' | 'PUT';
+
+export interface WebhookAlertConfig {
+  method?: WebhookAlertMethod;
+  headers?: Record<string, string>;
+  /** Write-only — the secret itself is never returned by the API. */
+  hasSecret?: boolean;
+}
+
+export interface SlackAlertConfig {
+  mention?: string;
+}
+
 export interface AlertConfig {
   id: string;
   userId: string;
   name: string;
   channel: AlertChannel;
   target: string;
+  webhook?: WebhookAlertConfig;
+  slack?: SlackAlertConfig;
   jobId?: string | null;
   consecutiveFailuresThreshold: number;
   cooldownMinutes: number;
@@ -341,10 +356,42 @@ export function isValidAlertTarget(channel: string, target: string): boolean {
   }
 }
 
+const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const RESERVED_HEADER_NAMES = new Set(['host', 'content-length', 'content-type']);
+
+const webhookHeadersSchema = z.record(z.string().max(2_048))
+  .refine((h) => Object.keys(h).length <= 10, { message: 'At most 10 custom headers are allowed' })
+  .refine((h) => Object.keys(h).every((k) => HEADER_NAME_PATTERN.test(k)), { message: 'Invalid header name' })
+  .refine(
+    (h) => Object.keys(h).every((k) => !RESERVED_HEADER_NAMES.has(k.toLowerCase())),
+    { message: 'Reserved headers (Host, Content-Type, Content-Length) cannot be overridden' },
+  );
+
+function webhookAlertOptions(secretSchema: z.ZodType<string | null | undefined>) {
+  return z.object({
+    method: z.enum(['POST', 'PUT']).default('POST'),
+    headers: webhookHeadersSchema.optional(),
+    secret: secretSchema,
+  });
+}
+
+export const webhookAlertOptionsSchema = webhookAlertOptions(
+  z.string().min(16).max(200).optional(),
+);
+export const webhookAlertOptionsUpdateSchema = webhookAlertOptions(
+  z.string().min(16).max(200).nullable().optional(),
+);
+
+export const slackAlertOptionsSchema = z.object({
+  mention: z.string().max(100).optional(),
+});
+
 export const createAlertConfigSchema = z.object({
   name: z.string().min(1).max(100),
   channel: alertChannelSchema,
   target: z.string().min(1).max(500),
+  webhook: webhookAlertOptionsSchema.optional(),
+  slack: slackAlertOptionsSchema.optional(),
   jobId: z.string().nullable().optional(),
   consecutiveFailuresThreshold: z.number().int().min(1).max(100).default(1),
   cooldownMinutes: z.number().int().min(0).max(10_080).default(60),
@@ -358,6 +405,8 @@ export const updateAlertConfigSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   channel: alertChannelSchema.optional(),
   target: z.string().min(1).max(500).optional(),
+  webhook: webhookAlertOptionsUpdateSchema.optional(),
+  slack: slackAlertOptionsSchema.optional(),
   jobId: z.string().nullable().optional(),
   consecutiveFailuresThreshold: z.number().int().min(1).max(100).optional(),
   cooldownMinutes: z.number().int().min(0).max(10_080).optional(),
