@@ -21,6 +21,8 @@ export const API_PREFIX = '/api/v1';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
+export type AccountSource = 'web' | 'api' | 'cli' | 'mcp' | 'admin';
+
 export type PlanTier = 'free' | 'starter' | 'production' | 'growth';
 
 export type JobStatus = 'active' | 'paused' | 'completed' | 'failed';
@@ -134,8 +136,12 @@ export interface User {
   id: string;
   email?: string;
   name: string;
-  role: 'admin' | 'user';
+  // 'moderator' is a read-only admin: full access to admin GET endpoints, but
+  // blocked from any data-altering (POST/PUT/PATCH/DELETE) admin action.
+  role: 'admin' | 'moderator' | 'user';
   plan: PlanTier;
+  /** How the account was created. Absent on accounts predating source tracking. */
+  source?: AccountSource;
   isAnonymous?: boolean;
   onboardingCompleted?: boolean;
   apiKeyPrefix?: string;

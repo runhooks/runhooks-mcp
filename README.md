@@ -52,7 +52,7 @@ RUNHOOKS_API_KEY=rh_live_... npx -y @runhooks/mcp
 | `provision_account` | Create an anonymous account and get an API key (no email). |
 | `whoami` | Show the current account. |
 | `rotate_key` | Rotate the API key. |
-| `create_job` | Create a scheduled job (cron or interval). |
+| `create_job` | Create a scheduled job — recurring (cron or interval) or a one-off run at a future date-time (once). |
 | `list_jobs` | List jobs with filters and pagination. |
 | `get_job` | Get one job by ID. |
 | `update_job` | Update a job. |
