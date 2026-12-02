@@ -332,6 +332,10 @@ export const createJobSchema = z.object({
   httpConfig: httpConfigSchema,
   retryPolicy: retryPolicySchema.optional(),
   tags: z.array(z.string().max(50)).max(20).optional(),
+  // Escape hatch for the duplicate-job guardrail: the API blocks a create that
+  // is identical (URL + method + schedule) to an existing job, unless this is
+  // set. Not a stored field — the controller reads it, then strips it.
+  allowDuplicate: z.boolean().optional(),
 });
 
 export const updateJobSchema = z.object({
