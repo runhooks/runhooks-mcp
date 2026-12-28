@@ -22,12 +22,15 @@ const DEFAULT_API_URL = 'https://api.runhooks.app';
 // explicit version; scripts/sync-version.mjs keeps it in step with package.json.)
 const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
-// Nudge shown to anonymous accounts: they receive no failure alerts because
-// there's no email on file. Phrased so an AI assistant can relay the what + why.
+// Nudge shown to anonymous accounts. They have no email on file, which has three
+// consequences worth relaying: no failure alerts, no account recovery if the API
+// key is lost, and jobs get paused once the signup grace window ends. Phrased so
+// an AI assistant can relay the what + why + the fix.
 const ANON_ALERT_TIP =
-  "Heads up: this is an anonymous account, so Runhooks can't email you if a job starts failing " +
-  '(anonymous accounts receive no failure alerts). To get alerted, add an email by completing ' +
-  'registration — via the `runhooks upgrade` CLI or the Runhooks web app.';
+  "Heads up: this is an anonymous account (no email on file). That means Runhooks can't email you " +
+  'if a job starts failing, you cannot recover the account if the API key is lost, and jobs are ' +
+  'paused once the signup grace window ends. Attach an email to fix all three: call the ' +
+  '`upgrade_account` tool (it returns a link to finish in the browser), or run `runhooks upgrade` in the CLI.';
 
 type ToolResult = {
   content: { type: 'text'; text: string }[];
@@ -92,7 +95,7 @@ export function createServer(): McpServer {
   // ── Account ──────────────────────────────────────────────
   server.tool(
     'provision_account',
-    'Create a new anonymous Runhooks account (no email required) and save its API key locally for reuse. Idempotent: if this server already has a key (from RUNHOOKS_API_KEY or a previous provision), it returns the EXISTING account instead of creating a duplicate. Call this at most once — never to recover from an auth error.',
+    'Create a new anonymous Runhooks account (no email required) and save its API key locally for reuse. Jobs run immediately, but anonymous accounts have no email, so attach one later with the `upgrade_account` tool — otherwise failure alerts and account recovery stay unavailable and jobs pause once the signup grace window ends. Idempotent: if this server already has a key (from RUNHOOKS_API_KEY or a previous provision), it returns the EXISTING account instead of creating a duplicate. Call this at most once — never to recover from an auth error.',
     { name: z.string().optional().describe('Optional display name for the account') },
     async ({ name }) => run(async () => {
       // Already authenticated → return the existing account, never a new one.
@@ -158,6 +161,29 @@ export function createServer(): McpServer {
       }
       adoptKey(result.apiKey);
       return { ...result, message: `New key saved to ${getConfigPath()}.` };
+    }),
+  );
+
+  server.tool(
+    'upgrade_account',
+    'Attach an email to this anonymous account so failure alerts work, the account is recoverable if ' +
+      'the API key is lost, and its jobs keep running past the signup grace window. Returns a secure, ' +
+      'one-time link the user opens in a browser to set their email + password and verify the address. ' +
+      'Relay the link to the user — do NOT try to collect their password here. Only valid for anonymous ' +
+      'accounts; a full (already-upgraded) account returns an error.',
+    {},
+    async () => run(async () => {
+      const result = await client().claimUpgradeToken();
+      sessionAnonymous = true; // only anonymous accounts can reach this successfully
+      return {
+        claimUrl: result.claimUrl,
+        expiresAt: result.expiresAt,
+        message:
+          'Share this link with the user to finish upgrading (it expires soon):\n' +
+          `${result.claimUrl}\n` +
+          'They set an email + password and verify the address in the browser. Once verified, failure ' +
+          'alerts work, the account is recoverable, and any jobs paused for want of an email can be re-activated.',
+      };
     }),
   );
 

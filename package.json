@@ -1,6 +1,6 @@
 {
   "name": "@runhooks/mcp",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "mcpName": "io.github.runhooks/runhooks-mcp",
   "description": "Model Context Protocol server for Runhooks — let AI agents schedule and manage HTTP webhooks",
   "license": "MIT",

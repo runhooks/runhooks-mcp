@@ -29,6 +29,11 @@ creates an instant account (no email), returns an `rh_live_...` key, and saves i
 immediately with no restart and no need to provision again. (Setting `RUNHOOKS_API_KEY` is still the
 most portable option across machines, and it always takes precedence over the saved key.)
 
+Anonymous accounts are a quick start, not a permanent home: with no email on file there are no failure
+alerts, no account recovery if the key is lost, and jobs pause once the signup grace window ends. Run
+the **`upgrade_account`** tool to attach an email — it returns a browser link the user opens to set an
+email + password and verify the address, which clears all three limits.
+
 ## Verify
 
 Check the server starts and advertises its tools (replace the key, or omit `env` and use
@@ -50,6 +55,7 @@ RUNHOOKS_API_KEY=rh_live_... npx -y @runhooks/mcp
 | Tool | Description |
 |---|---|
 | `provision_account` | Create an anonymous account and get an API key (no email). |
+| `upgrade_account` | Attach an email to an anonymous account (returns a browser link to finish). |
 | `whoami` | Show the current account. |
 | `rotate_key` | Rotate the API key. |
 | `create_job` | Create a scheduled job — recurring (cron or interval) or a one-off run at a future date-time (once). |
